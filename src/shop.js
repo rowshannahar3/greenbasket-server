@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { isValidObjectId } from 'mongoose';
 import { Product, Store, Order, User } from './models.js';
 import { auth } from './auth.js';
 
@@ -20,7 +21,10 @@ shop.get('/products', async (req, res) => {
     Product.countDocuments(f), Product.distinct('category')]);
   res.json({ items, pages: Math.ceil(total / size), categories });
 });
-shop.get('/products/:id', auth(), async (req, res) => res.json(await Product.findById(req.params.id).populate('store', 'name')));
+shop.get('/products/:id', auth(), async (req, res) => {
+  const p = isValidObjectId(req.params.id) && await Product.findById(req.params.id).populate('store', 'name');
+  res.status(p ? 200 : 404).json(p || { message: 'Product not found' });
+});
 shop.post('/products', auth('manager'), async (req, res) => res.status(201).json(await Product.create({ ...pick(req.body), store: (await myStore(req.user))._id })));
 shop.patch('/products/:id', auth('manager'), async (req, res) => {
   const p = await Product.findOneAndUpdate({ _id: req.params.id, store: (await myStore(req.user))._id }, pick(req.body), { new: true, runValidators: true });
