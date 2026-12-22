@@ -43,10 +43,14 @@ shop.post('/orders', auth('user'), async (req, res) => {
         if (!Number.isInteger(qty) || qty < 1) throw new Error('Invalid quantity');
         const p = await Product.findOneAndUpdate({ _id: id, stock: { $gte: qty } }, { $inc: { stock: -qty } }, { session, new: true });
         if (!p) throw new Error('An item is out of stock');
-        (byStore[p.store] ??= []).push({ product: p._id, name: p.name, price: p.discountPrice || p.price, qty });
+        (byStore[p.store] ??= []).push({ product: p._id, name: p.name, price: p.discountPrice || p.price, regular: p.price, qty });
       }
       for (const [store, list] of Object.entries(byStore))
-        await Order.create([{ customer: req.user._id, store, items: list, address, total: list.reduce((s, i) => s + i.price * i.qty, 0) }], { session });
+        {
+        const sum = (k) => list.reduce((s, i) => s + i[k] * i.qty, 0);
+        const subtotal = sum('regular'), discount = subtotal - sum('price'), delivery = 60;
+        await Order.create([{ customer: req.user._id, store, items: list, address, subtotal, discount, delivery, total: subtotal - discount + delivery }], { session });
+      }
     });
     res.status(201).json({ ok: true });
   } catch (e) { res.status(400).json({ message: e.message }); }
