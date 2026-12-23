@@ -9,6 +9,10 @@ const FIELDS = ['name', 'description', 'image', 'category', 'unit', 'price', 'di
 const pick = (b) => Object.fromEntries(FIELDS.filter((k) => b[k] !== undefined).map((k) => [k, b[k]]));
 const myStore = (u) => Store.findOne({ manager: u._id });
 shop.use('/upload', upload);
+shop.get('/categories', async (req, res) => res.json(await Product.aggregate([
+  { $sort: { image: -1 } },
+  { $group: { _id: '$category', count: { $sum: 1 }, image: { $first: '$image' }, name: { $first: '$name' } } },
+  { $sort: { _id: 1 } }])));
 shop.get('/my-products', auth('manager'), async (req, res) => res.json(await Product.find({ store: (await myStore(req.user))._id }).sort('-createdAt')));
 
 shop.get('/products', async (req, res) => {
