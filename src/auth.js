@@ -31,3 +31,9 @@ authRouter.post('/login', limit, async (req, res) => {
 });
 authRouter.post('/logout', (req, res) => res.clearCookie('token', cookie).json({ ok: true }));
 authRouter.get('/me', auth(), (req, res) => res.json(req.user));
+authRouter.patch('/me', auth(), async (req, res) => {
+  const { name, photo } = req.body;
+  if (typeof name === 'string' && name.trim()) req.user.name = name.trim().slice(0, 60);
+  if (typeof photo === 'string' && photo.startsWith('https://')) req.user.photo = photo;
+  res.json(await req.user.save());
+});
