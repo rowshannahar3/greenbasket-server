@@ -73,7 +73,7 @@ shop.patch('/orders/:id', auth('manager', 'user'), async (req, res) => {
   const o = await Order.findOne({ _id: req.params.id, ...(await scope(req.user)) });
   const next = req.user.role === 'user' ? 'Cancelled' : req.body.status;
   if (!o || ['Cancelled', 'Delivered'].includes(o.status) || (req.user.role === 'user' && o.status !== 'Pending')) return res.status(400).json({ message: 'Order cannot be changed' });
-  o.status = next; await o.save();
+  o.status = next; if (next === 'Delivered') o.paymentStatus = 'Paid'; await o.save();
   if (next === 'Cancelled') await Promise.all(o.items.map((i) => Product.updateOne({ _id: i.product }, { $inc: { stock: i.qty } })));
   res.json(o);
 });
