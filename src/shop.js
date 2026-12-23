@@ -2,11 +2,14 @@ import { Router } from 'express';
 import { isValidObjectId } from 'mongoose';
 import { Product, Store, Order, User } from './models.js';
 import { auth } from './auth.js';
+import { upload } from './upload.js';
 
 export const shop = Router();
 const FIELDS = ['name', 'description', 'image', 'category', 'unit', 'price', 'discountPrice', 'stock'];
 const pick = (b) => Object.fromEntries(FIELDS.filter((k) => b[k] !== undefined).map((k) => [k, b[k]]));
 const myStore = (u) => Store.findOne({ manager: u._id });
+shop.use('/upload', upload);
+shop.get('/my-products', auth('manager'), async (req, res) => res.json(await Product.find({ store: (await myStore(req.user))._id }).sort('-createdAt')));
 
 shop.get('/products', async (req, res) => {
   const { q, category, offers, sort } = req.query;
