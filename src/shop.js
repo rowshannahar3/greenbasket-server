@@ -11,6 +11,7 @@ const pick = (b) => Object.fromEntries(FIELDS.filter((k) => b[k] !== undefined).
 const myStore = (u) => Store.findOne({ manager: u._id });
 shop.use('/upload', upload);
 shop.use('/payment', payment);
+shop.get('/my-store', auth('manager'), async (req, res) => res.json(await myStore(req.user)));
 shop.get('/categories', async (req, res) => res.json(await Product.aggregate([
   { $sort: { image: -1 } },
   { $group: { _id: '$category', count: { $sum: 1 }, image: { $first: '$image' }, name: { $first: '$name' } } },
