@@ -3,12 +3,14 @@ import { isValidObjectId } from 'mongoose';
 import { Product, Store, Order, User } from './models.js';
 import { auth } from './auth.js';
 import { upload } from './upload.js';
+import { payment } from './payment.js';
 
 export const shop = Router();
 const FIELDS = ['name', 'description', 'image', 'category', 'unit', 'price', 'discountPrice', 'stock'];
 const pick = (b) => Object.fromEntries(FIELDS.filter((k) => b[k] !== undefined).map((k) => [k, b[k]]));
 const myStore = (u) => Store.findOne({ manager: u._id });
 shop.use('/upload', upload);
+shop.use('/payment', payment);
 shop.get('/categories', async (req, res) => res.json(await Product.aggregate([
   { $sort: { image: -1 } },
   { $group: { _id: '$category', count: { $sum: 1 }, image: { $first: '$image' }, name: { $first: '$name' } } },
@@ -47,8 +49,10 @@ shop.post('/orders', auth('user'), async (req, res) => {
   const { items, address } = req.body;
   if (!items?.length || !address?.name || !address?.phone || !address?.line) return res.status(400).json({ message: 'Cart and address required' });
   const session = await Order.startSession();
+  const ids = [];
   try {
     await session.withTransaction(async () => {
+      ids.length = 0;
       const byStore = {};
       for (const { id, qty } of items) {
         if (!Number.isInteger(qty) || qty < 1) throw new Error('Invalid quantity');
@@ -60,10 +64,11 @@ shop.post('/orders', auth('user'), async (req, res) => {
         {
         const sum = (k) => list.reduce((s, i) => s + i[k] * i.qty, 0);
         const subtotal = sum('regular'), discount = subtotal - sum('price'), delivery = 60;
-        await Order.create([{ customer: req.user._id, store, items: list, address, subtotal, discount, delivery, total: subtotal - discount + delivery }], { session });
+        const [order] = await Order.create([{ customer: req.user._id, store, items: list, address, subtotal, discount, delivery, total: subtotal - discount + delivery }], { session });
+        ids.push(order._id);
       }
     });
-    res.status(201).json({ ok: true });
+    res.status(201).json({ ids });
   } catch (e) { res.status(400).json({ message: e.message }); }
   finally { await session.endSession(); }
 });
